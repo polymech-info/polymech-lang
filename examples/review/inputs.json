@@ -1,0 +1,12 @@
+{
+  "report": {
+    "kind": "artifact",
+    "uri": "asset://review/report.pdf",
+    "mime": "application/pdf"
+  },
+  "workbook": {
+    "kind": "artifact",
+    "uri": "asset://review/workbook.xlsx",
+    "mime": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  }
+}

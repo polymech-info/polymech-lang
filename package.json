@@ -1,0 +1,23 @@
+{
+  "name": "@polymech/pm-lang",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Polymech content language: named Markdown fences, references, and a tanit-cli text backend.",
+  "scripts": {
+    "configure": "node scripts/cmake.mjs --preset dev",
+    "configure:release": "node scripts/cmake.mjs --preset release",
+    "build:cpp": "npm run configure && node scripts/cmake.mjs --build --preset dev --target pm-lang",
+    "build:cpp-fast": "node scripts/ninja.mjs --preset dev --target pm-lang",
+    "build:cpp:release": "npm run configure:release && node scripts/cmake.mjs --build --preset release --target pm-lang",
+    "test": "node tests/run.mjs && node scripts/examples.mjs",
+    "test:parse": "node tests/test-parse.mjs",
+    "test:resolve": "node tests/test-resolve.mjs",
+    "test:prepare": "node tests/test-prepare.mjs",
+    "test:usage": "node tests/test-usage.mjs",
+    "test:examples": "node scripts/examples.mjs",
+    "examples": "node scripts/examples.mjs",
+    "examples:math": "node scripts/examples.mjs math --run",
+    "test:build": "npm run build:cpp && npm test"
+  }
+}

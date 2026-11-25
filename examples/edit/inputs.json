@@ -1,0 +1,7 @@
+{
+  "photo": {
+    "kind": "artifact",
+    "uri": "asset://edit/photo.png",
+    "mime": "image/png"
+  }
+}
