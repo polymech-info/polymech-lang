@@ -14,6 +14,7 @@
     "test:parse": "node tests/test-parse.mjs",
     "test:resolve": "node tests/test-resolve.mjs",
     "test:prepare": "node tests/test-prepare.mjs",
+    "test:serve": "node tests/test-serve.mjs",
     "test:usage": "node tests/test-usage.mjs",
     "test:examples": "node scripts/examples.mjs",
     "examples": "node scripts/examples.mjs",

@@ -1,9 +1,9 @@
 
 # Document review
 
-[application/pdf](asset://review/report.pdf)
+[report](report.pdf)
 
-[application/vnd.openxmlformats-officedocument.spreadsheetml.sheet](asset://review/workbook.xlsx)
+[workbook](workbook.xlsx)
 
 Review [application/pdf asset://review/report.pdf]. Extract the key findings and identify unsupported claims.
 
@@ -12,5 +12,5 @@ Write a one-page executive summary from @review.
 ```
 
 ```speech
-@summary
+speech.mp3
 ```

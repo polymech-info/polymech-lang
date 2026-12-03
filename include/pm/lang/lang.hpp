@@ -101,8 +101,10 @@ struct Prepared {
     std::string prompt;
     std::string operation;
     std::string model;
+    std::string transport;
     bool runnable = false;
-    bool stdin_prompt = true;
+    bool stdin_prompt = false;
+    nlohmann::json request = nlohmann::json::object();
     nlohmann::json bindings = nlohmann::json::object();
     nlohmann::json options = nlohmann::json::object();
 };
@@ -117,8 +119,19 @@ Error run_order(const Document& doc, Order& out);
 Error prepare(const Document& doc, std::string_view block, const Bindings& bindings, Prepared& out,
               std::string_view tanit = "tanit-cli", const Limits& limits = {});
 
+/// Where a published page lives. `root` defaults to the input file's directory.
+/// Created files are linked relative to `document`.
+struct PublishPaths {
+    std::string root;
+    std::string document;
+};
+
+/// File stem for a generated image, speech, or video block.
+std::string media_stem(const Document& doc, const Block& block);
+
 /// Resolved page body. `outputs` replaces a block by id when that block was executed.
 Error render_page(std::string_view source, const Document& doc, const Bindings& bindings,
-                  const std::unordered_map<std::string, std::string>& outputs, std::string& markdown);
+                  const std::unordered_map<std::string, std::string>& outputs, std::string& markdown,
+                  const PublishPaths& paths = {});
 
 } // namespace pm::lang

@@ -14,5 +14,6 @@ struct FenceKeyword {
 const FenceKeyword* find_keyword(std::string_view name);
 bool reserved_namespace(std::string_view name);
 bool text_backend(std::string_view keyword);
+bool file_backend(std::string_view keyword);
 
 } // namespace pm::lang

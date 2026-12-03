@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <deque>
+#include <filesystem>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -303,22 +304,60 @@ Error prepare(const Document& doc, std::string_view block_id, const Bindings& bi
     out.operation = block->keyword;
     out.bindings = resolved.bindings;
     out.options = block->options;
-    out.stdin_prompt = true;
-    out.runnable = !block->view_only && text_backend(block->keyword);
+    out.stdin_prompt = false;
+    out.runnable = !block->view_only && (text_backend(block->keyword) || file_backend(block->keyword));
     if (block->options.contains("model") && block->options["model"].is_string())
         out.model = block->options["model"].get<std::string>();
     else if (doc.ai.contains("defaults") && doc.ai["defaults"].is_object() && doc.ai["defaults"].contains("model") &&
              doc.ai["defaults"]["model"].is_string())
         out.model = doc.ai["defaults"]["model"].get<std::string>();
-    out.args = {"llm",          "agent",       "--no-tools", "--no-planner", "--no-skills", "--no-mcp",
-                "--single-turn", "--consent-ui", "auto-deny",  "--markdown",   "plain",       "--json",
-                "--system-prompt", "Reply with only the content the user requested."};
-    if (!out.model.empty()) {
-        out.args.push_back("--model");
-        out.args.push_back(out.model);
-    }
     if (block->view_only) return Error::failure("view_only", "a view does not call the text backend");
+    if (!out.runnable) return Error::success();
+    if (file_backend(block->keyword)) {
+        out.transport = "file";
+        if (block->keyword == "speech")
+            out.args = {"--log-level", "error", "audio", "tts", "--no-play", "--provider", "tanit"};
+        else if (block->keyword == "video")
+            out.args = {"--log-level", "error", "video", "create", "--json"};
+        else out.args = {"--log-level", "error", "create", "--json"};
+        return Error::success();
+    }
+    out.transport = "http";
+    out.args = {"--no-gui", "--log-level", "error", "llm", "agent", "--serve", "--no-tools", "--no-planner",
+                "--no-mcp", "--no-skills", "--consent-ui", "auto-deny", "--concurrency", "2"};
+    out.request = {{"stream", false},
+                   {"messages", nlohmann::json::array({{{"role", "system"},
+                                                        {"content", "Reply with only the content the user requested."}},
+                                                       {{"role", "user"}, {"content", out.prompt}}})}};
+    if (!out.model.empty()) out.request["model"] = out.model;
     return Error::success();
+}
+
+std::string media_stem(const Document& doc, const Block& block) {
+    auto sanitize = [](std::string name) {
+        std::string stem;
+        for (unsigned char c : name) {
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_')
+                stem.push_back(static_cast<char>(c));
+            else stem.push_back('_');
+        }
+        return stem;
+    };
+    if (!block.name.empty()) {
+        const std::string stem = sanitize(block.name);
+        return stem.empty() ? std::string("media") : stem;
+    }
+    int same = 0;
+    int index = 0;
+    for (const auto& other : doc.blocks) {
+        if (other.keyword != block.keyword || !other.name.empty() || other.view_only) continue;
+        ++same;
+        if (other.id == block.id) index = same;
+    }
+    std::string stem = sanitize(block.keyword);
+    if (stem.empty()) stem = "media";
+    if (same > 1) stem += "-" + std::to_string(index);
+    return stem;
 }
 
 namespace {
@@ -351,13 +390,70 @@ std::string cell_text(const nlohmann::json& value) {
     return out;
 }
 
-std::string display_value(const nlohmann::json& value) {
+std::string file_name(std::string uri) {
+    const std::string asset = "asset://";
+    if (uri.rfind(asset, 0) == 0) uri = uri.substr(asset.size());
+    while (!uri.empty() && (uri.back() == '/' || uri.back() == '\\')) uri.pop_back();
+    const auto slash = uri.find_last_of("/\\");
+    if (slash != std::string::npos) uri = uri.substr(slash + 1);
+    return uri;
+}
+
+std::string markdown_alt(std::string text) {
+    std::string out;
+    for (char c : text) {
+        if (c == '\n' || c == '\r' || c == '[' || c == ']') continue;
+        out.push_back(c);
+    }
+    if (out.empty()) return "image";
+    return out;
+}
+
+std::string markdown_target(std::string href) {
+    if (href.find(' ') != std::string::npos || href.find('(') != std::string::npos) return "<" + href + ">";
+    return href;
+}
+
+std::string publish_href(const std::string& uri, const PublishPaths& paths) {
+    if (uri.rfind("http://", 0) == 0 || uri.rfind("https://", 0) == 0) return uri;
+    const std::string name = file_name(uri);
+    if (name.empty()) return {};
+    std::filesystem::path file = name;
+    if (!paths.root.empty()) file = std::filesystem::path(paths.root) / name;
+    if (paths.document.empty()) return file.filename().generic_string();
+    std::error_code error;
+    const auto relative = std::filesystem::relative(file, std::filesystem::path(paths.document).parent_path(), error);
+    if (error || relative.empty()) return file.filename().generic_string();
+    return relative.generic_string();
+}
+
+std::string media_extension(std::string_view keyword) {
+    if (keyword == "video") return "mp4";
+    if (keyword == "speech" || keyword == "audio") return "mp3";
+    return "png";
+}
+
+std::string planned_media(const Document& doc, const Block& block, const PublishPaths& paths) {
+    const std::string stem = media_stem(doc, block);
+    const std::string href = publish_href(stem + "." + media_extension(block.keyword), paths);
+    const std::string target = markdown_target(href.empty() ? stem + "." + media_extension(block.keyword) : href);
+    if (block.keyword == "image") return "![" + markdown_alt(stem) + "](" + target + ")";
+    std::string header = block.keyword;
+    if (!block.name.empty()) header += " " + block.name;
+    return "```" + header + "\n" + target + "\n```";
+}
+
+std::string display_value(const nlohmann::json& value, const PublishPaths& paths) {
     if (artifact(value)) {
         const std::string mime = mime_of(value);
-        const std::string uri = value.value("uri", std::string{});
-        const std::string label = mime.empty() ? std::string("file") : mime;
-        if (mime.rfind("image/", 0) == 0) return "![" + label + "](" + uri + ")";
-        return "[" + label + "](" + uri + ")";
+        const std::string href = publish_href(value.value("uri", std::string{}), paths);
+        const std::string name = file_name(href.empty() ? value.value("uri", std::string{}) : href);
+        std::string label = name;
+        const auto dot = label.find_last_of('.');
+        if (dot != std::string::npos && dot > 0) label = label.substr(0, dot);
+        label = markdown_alt(label);
+        if (mime.rfind("image/", 0) == 0) return "![" + label + "](" + markdown_target(href) + ")";
+        return "[" + label + "](" + markdown_target(href) + ")";
     }
     if (value.is_array() && !value.empty() && value.front().is_array()) {
         std::string table = "|";
@@ -463,14 +559,16 @@ void append_prose(std::string_view text, std::string& out, const Document& doc, 
 }
 
 std::string block_text(std::string_view source, const Document& doc, const Block& block, const Bindings& bindings,
-                       const std::unordered_map<std::string, std::string>& outputs) {
+                       const std::unordered_map<std::string, std::string>& outputs, const PublishPaths& paths) {
     const auto produced = outputs.find(block.id);
     if (produced != outputs.end()) return with_newline(produced->second);
+    if (file_backend(block.keyword) && !block.view_only) return with_newline(planned_media(doc, block, paths));
     if (block.end <= block.offset || block.end > source.size()) return {};
     const std::string original(source.substr(block.offset, block.end - block.offset));
     Resolved resolved;
     if (resolve_block(doc, block.id, bindings, resolved)) return original;
-    if (block.view_only && resolved.bindings.contains("value")) return with_newline(display_value(resolved.bindings["value"]));
+    if (block.view_only && resolved.bindings.contains("value"))
+        return with_newline(display_value(resolved.bindings["value"], paths));
     if (!resolved.prompt.empty()) return with_newline(resolved.prompt);
     return original;
 }
@@ -478,7 +576,8 @@ std::string block_text(std::string_view source, const Document& doc, const Block
 } // namespace
 
 Error render_page(std::string_view source, const Document& doc, const Bindings& bindings,
-                  const std::unordered_map<std::string, std::string>& outputs, std::string& markdown) {
+                  const std::unordered_map<std::string, std::string>& outputs, std::string& markdown,
+                  const PublishPaths& paths) {
     markdown.clear();
     std::vector<Diagnostic> ignored;
     const nlohmann::json inputs = merged_inputs(doc, bindings, ignored);
@@ -494,7 +593,7 @@ Error render_page(std::string_view source, const Document& doc, const Bindings& 
         const Block& block = doc.blocks[index];
         if (block.offset < cursor || block.end > source.size()) continue;
         append_prose(source.substr(cursor, block.offset - cursor), markdown, doc, inputs, selected);
-        markdown += block_text(source, doc, block, bindings, outputs);
+        markdown += block_text(source, doc, block, bindings, outputs, paths);
         cursor = block.end;
     }
     if (cursor < source.size()) append_prose(source.substr(cursor), markdown, doc, inputs, selected);

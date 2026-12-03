@@ -27,7 +27,7 @@ function labelOf(block) {
 const expectText = {
   campaign: 'Introduce Tanit to Content creators.',
   pricing: 'EUR',
-  edit: 'asset://edit/photo.png',
+  edit: '![photo](photo.png)',
   review: 'asset://review/report.pdf',
 };
 
@@ -71,6 +71,11 @@ for (const name of selected) {
     const written = existsSync(out) ? readFileSync(out, 'utf8') : '';
     checks.assert(written.trim().length > 0, `${name} wrote ${page.replace(/\.md$/i, '_result.md')}`);
     if (expectText[name]) checks.assert(written.includes(expectText[name]), `${name} result includes ${expectText[name]}`);
+    if (name === 'campaign') {
+      checks.assert(written.includes('![cover](cover.png)') && !written.includes('```image'), 'campaign cover is a relative markdown image');
+      checks.assert(written.includes('```speech\nspeech.mp3\n```'), 'campaign speech is a relative path fence');
+      checks.assert(written.includes('```video\nvideo.mp4\n```'), 'campaign video is a relative path fence');
+    }
     if (doRun && name === 'math') checks.assert(written.includes('42'), 'math result includes 42');
   }
 }

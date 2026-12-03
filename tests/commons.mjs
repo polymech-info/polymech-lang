@@ -35,11 +35,12 @@ export function createAssert() {
   };
 }
 
-export function run(args, { cwd, timeout } = {}) {
+export function run(args, { cwd, timeout, env } = {}) {
   const result = spawnSync(exePath(), args, {
     cwd: cwd || PKG,
     encoding: 'utf8',
     timeout: timeout ?? 20_000,
+    env: env ? { ...process.env, ...env } : process.env,
   });
   const stdout = String(result.stdout || '').trim();
   let json = null;

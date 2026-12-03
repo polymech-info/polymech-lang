@@ -1,10 +1,10 @@
 ## Original
 
-![image/png](asset://edit/photo.png)
+![photo](photo.png)
 
 ## Edited
 
-Remove the background from [image/png asset://edit/photo.png] and preserve the subject.
+![edited](edited.png)
 
 ## Download
 

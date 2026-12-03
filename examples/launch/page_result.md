@@ -9,20 +9,16 @@ visual_direction and narration.
 
 @brief.description
 
-```image hero
-Illustrate @brief.visual_direction.
-```
+![hero](hero.png)
 
-```image poster
-Adapt @hero into a vertical promotional poster.
-```
+![poster](poster.png)
 
 ```video clip
-Animate @poster with a gentle camera push-in.
+clip.mp4
 ```
 
 ```speech narration
-@brief.narration
+narration.mp3
 ```
 
 ```ai captions

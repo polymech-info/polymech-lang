@@ -102,8 +102,11 @@ else()
 endif()
 
 if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
-  add_executable(pm-lang cli/main.cpp cli/spawn.cpp)
+  add_executable(pm-lang cli/main.cpp cli/spawn.cpp cli/http.cpp)
   target_link_libraries(pm-lang PRIVATE pm-lang-lib CLI11::CLI11)
+  if(WIN32)
+    target_link_libraries(pm-lang PRIVATE winhttp)
+  endif()
   target_compile_features(pm-lang PRIVATE cxx_std_20)
   if(MSVC)
     target_compile_definitions(pm-lang PRIVATE

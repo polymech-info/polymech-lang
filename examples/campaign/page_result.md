@@ -4,9 +4,7 @@
 Introduce Tanit to Content creators.
 Write in English.
 
-```image cover
-Illustrate @description in a minimalist style.
-```
+![cover](cover.png)
 
 Suggest three subscription tiers for Tanit.
 
@@ -17,12 +15,11 @@ Show the monthly prices from @pricing.
 ## Listen to the introduction
 
 ```speech
-@description
+speech.mp3
 ```
 
 ## Promotional video
 
 ```video
-Use @cover as the opening frame.
-Create a cinematic product introduction.
+video.mp4
 ```

@@ -37,4 +37,8 @@ bool text_backend(std::string_view keyword) {
     return keyword == "ai" || keyword == "excel" || keyword == "table" || keyword == "chart";
 }
 
+bool file_backend(std::string_view keyword) {
+    return keyword == "image" || keyword == "speech" || keyword == "video";
+}
+
 } // namespace pm::lang
